@@ -1,0 +1,737 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{tikz}
+\usetikzlibrary{calc,intersections,angles,quotes,arrows.meta}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[C]{1.7\ \ Wind axes}
+\fancyhead[R]{15}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyfoot[L]{Flight dynamics and simulation --- Lecture notes}
+\setlength{\headheight}{14pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+
+\begin{document}
+
+% Manual transcription/translation only (no OCR).
+% Reproduction target: planetest/plane.png (translated to English).
+
+\begin{figure}[ht]
+  \centering
+
+  % Diagram reproduction (TikZ).
+  %
+  % Policy: do NOT use OCR. All labels/givens are read by direct visual inspection of the scan.
+  %
+  % Note: this `final/main.tex` is intentionally self-contained (no \input files).
+  % It is a snapshot of the current state of `planetest/main.tex` + `planetest/diagram.tex`.
+
+  \begin{tikzpicture}[
+    x=0.01463cm,
+    y=-0.01463cm,
+    line cap=round,
+    line join=round,
+    font=\small,
+  ]
+    % Coordinate system:
+    % - x,y are scaled so that x=1094 matches 16cm (page-width-ish).
+    % - y is flipped so (0,0) is the top-left of the scan.
+
+    % Diagram area: top of the page (caption begins around y=800 in the scan).
+    \path[use as bounding box] (0,0) rectangle (1094,780);
+
+    \tikzset{
+      traj/.style={black, line width=2.2pt},
+      trajdash/.style={black, dashed, line width=1.2pt},
+      guide/.style={black!60, densely dotted, line width=0.8pt},
+      plane/.style={draw=black!45, fill=black!8, fill opacity=0.26, line width=0.8pt},
+      planeLite/.style={draw=black!30, fill=black!5, fill opacity=0.20, line width=0.7pt},
+      ground/.style={draw=black!30, fill=orange!20, fill opacity=0.30, line width=0.8pt},
+      axisB/.style={black, -Latex, line width=1.2pt},
+      axisW/.style={blue!70!black, -Latex, line width=1.4pt},
+      labelW/.style={fill=white, inner sep=1pt},
+      timebox/.style={draw, rounded corners=1pt, inner sep=2pt, fill=white},
+      dotG/.style={circle, fill=red!70!black, draw=black!30, inner sep=1.8pt},
+    }
+
+    % --- Airplane silhouette (legacy placeholder; kept for reference) ---
+    \tikzset{
+      airplane/.pic={
+        \tikzset{airplane/.cd, #1}
+        \begin{scope}[
+          scale=\pgfkeysvalueof{/tikz/airplane/scale},
+          rotate=\pgfkeysvalueof{/tikz/airplane/rotate},
+        ]
+          \def\AirColor{\pgfkeysvalueof{/tikz/airplane/color}}
+          \def\AirOpacity{\pgfkeysvalueof{/tikz/airplane/opacity}}
+          \def\AirDraw{\pgfkeysvalueof{/tikz/airplane/draw}}
+
+          % Fuselage (pointed nose)
+          \path[
+            fill=\AirColor,
+            fill opacity=\AirOpacity,
+            draw=\AirDraw,
+            line width=0.6pt,
+            line join=round,
+          ]
+            (-90,-7) -- (90,-7) -- (112,0) -- (90,7) -- (-90,7) -- cycle;
+
+          % Main wing
+          \path[
+            fill=\AirColor,
+            fill opacity=\AirOpacity,
+            draw=\AirDraw,
+            line width=0.6pt,
+          ]
+            (-10,-62) -- (10,-62) -- (32,-12) -- (10,62) -- (-10,62) -- (-32,-12) -- cycle;
+
+          % Tailplane
+          \path[
+            fill=\AirColor,
+            fill opacity=\AirOpacity,
+            draw=\AirDraw,
+            line width=0.6pt,
+          ]
+            (-78,-34) -- (-58,-34) -- (-40,-10) -- (-58,34) -- (-78,34) -- (-94,-10) -- cycle;
+
+          % Vertical tail (small fin)
+          \path[
+            fill=\AirColor,
+            fill opacity=\AirOpacity,
+            draw=\AirDraw,
+            line width=0.6pt,
+          ]
+            (-82,0) -- (-60,-2) -- (-72,22) -- cycle;
+        \end{scope}
+      },
+      airplane/.cd,
+        scale/.initial=0.4,
+        rotate/.initial=0,
+        color/.initial=black!40,
+        opacity/.initial=0.6,
+        draw/.initial=black!40,
+    }
+
+    % --- Anchor points (pixel coords read from scan; no OCR) ---
+    \coordinate (T1) at (247.84,220.59);
+    \coordinate (T2) at (348.37,224.66);
+    \coordinate (T3) at (442.99,227.95);
+    \coordinate (T4) at (596.74,250.69);
+    \coordinate (T5) at (776.39,346.75);
+
+    \coordinate (G1) at (248.17,411.04);
+    \coordinate (G2) at (348.82,426.61);
+    \coordinate (G3) at (442.49,447.70);
+    \coordinate (G4) at (597.44,491.02);
+    \coordinate (G5) at (776.23,627.85);
+
+    % --- Trajectory (top) ---
+    \draw[traj] (80,222) -- (T3);
+    \draw[traj] plot[smooth] coordinates {(T3) (T4)};
+    % The scan's last segment becomes very steep; keep a simple straight segment for now.
+    \draw[traj] (T4) -- (T5);
+
+    % --- Airplanes along trajectory ---
+    % Traced silhouettes from the scan (potrace -> traced vector path).
+    %
+    % IMPORTANT: these aircraft paths are defined in *pt* units.
+    % Our diagram coordinates are in "pixel units" where 1 unit ~= 0.416pt,
+    % so we scale the aircraft paths by this factor to match the scan scale.
+    \def\AircraftSvgScale{0.416}
+    % Keep flips as explicit knobs for fast iteration (use trace build to validate).
+    \def\AircraftSvgXScale{1}
+    \def\AircraftSvgYScale{-1}
+    %
+    % Red-dot centroids inside the crops (measured by image inspection / non-OCR pixel scanning):
+    \def\AircraftTOneCx{89.8}\def\AircraftTOneCy{69.3}%
+    \def\AircraftTTwoCx{90.9}\def\AircraftTTwoCy{69.5}%
+    \def\AircraftTThreeCx{89.5}\def\AircraftTThreeCy{72.7}%
+    \def\AircraftTFourCx{89.8}\def\AircraftTFourCy{70.1}%
+    \def\AircraftTFiveCx{220.3}\def\AircraftTFiveCy{180.2}%
+
+    \begin{scope}
+      % Light gray early instants (t1, t2).
+      \begin{scope}[opacity=0.28, every path/.style={fill=black, draw=none}]
+        \begin{scope}[shift={(T1)}]
+          \begin{scope}[scale=\AircraftSvgScale]
+            \begin{scope}[xscale=\AircraftSvgXScale, yscale=\AircraftSvgYScale]
+              \begin{scope}[shift={(-\AircraftTOneCx pt,-\AircraftTOneCy pt)}]
+% Auto-generated silhouette path
+% Source: tools/_renders/planetest-crops/39_T1_aircraft_crop.png (threshold 85%)
+\path (108.8pt,30.7pt)
+  .. controls (108pt,31.7pt) and (103.7pt,38.9pt) .. (99.4pt,46.8pt)
+  .. controls (95pt,54.7pt) and (90.6pt,61.6pt) .. (89.5pt,62.3pt)
+  .. controls (86.7pt,63.8pt) and (74.5pt,65.8pt) .. (71.5pt,65.2pt)
+  .. controls (68.5pt,64.7pt) and (68.4pt,64pt) .. (71pt,58.9pt)
+  .. controls (72.9pt,55.3pt) and (72.9pt,54.9pt) .. (71.4pt,54.3pt)
+  .. controls (70.2pt,53.9pt) and (68.6pt,54.9pt) .. (66.1pt,57.9pt)
+  -- (62.5pt,62.1pt)
+  -- (55.1pt,58.6pt)
+  .. controls (44.2pt,53.4pt) and (41.7pt,55.5pt) .. (51.6pt,61.7pt)
+  .. controls (54pt,63.2pt) and (56pt,64.7pt) .. (56pt,65pt)
+  .. controls (56pt,65.3pt) and (50.9pt,65.2pt) .. (44.8pt,64.8pt)
+  .. controls (38.6pt,64.5pt) and (27.1pt,64.1pt) .. (19.4pt,64.1pt)
+  .. controls (7.8pt,64pt) and (5.1pt,64.3pt) .. (4.6pt,65.5pt)
+  .. controls (4.3pt,66.3pt) and (5pt,67.6pt) .. (6.3pt,68.5pt)
+  .. controls (8pt,69.7pt) and (11.7pt,70pt) .. (24pt,70pt)
+  .. controls (45pt,70pt) and (56pt,70.9pt) .. (56pt,72.6pt)
+  .. controls (56pt,73.4pt) and (54.7pt,76.2pt) .. (53pt,78.8pt)
+  .. controls (47.5pt,87.8pt) and (49.9pt,88.6pt) .. (57.4pt,80.5pt)
+  .. controls (60.2pt,77.5pt) and (62.9pt,75pt) .. (63.3pt,75pt)
+  .. controls (63.7pt,75pt) and (66.2pt,76pt) .. (68.8pt,77.1pt)
+  .. controls (72.4pt,78.8pt) and (73.8pt,79pt) .. (75.2pt,78.1pt)
+  .. controls (77.3pt,76.8pt) and (81pt,76.6pt) .. (81pt,77.9pt)
+  .. controls (81pt,78.3pt) and (80.2pt,79.8pt) .. (79.2pt,81.1pt)
+  .. controls (78.2pt,82.4pt) and (74.7pt,87.3pt) .. (71.5pt,92pt)
+  .. controls (56.4pt,113.7pt) and (55.8pt,115pt) .. (60.4pt,115pt)
+  .. controls (63.6pt,115pt) and (65.6pt,113pt) .. (77.2pt,99pt)
+  .. controls (88.1pt,85.8pt) and (90pt,83.9pt) .. (90pt,86.4pt)
+  .. controls (90pt,87.3pt) and (90.7pt,88pt) .. (91.6pt,88pt)
+  .. controls (92.8pt,88pt) and (93.1pt,87.4pt) .. (92.6pt,85.6pt)
+  .. controls (92.2pt,83.8pt) and (92.8pt,82.5pt) .. (95pt,80.3pt)
+  .. controls (97.8pt,77.6pt) and (98.9pt,77.2pt) .. (106.8pt,76.7pt)
+  .. controls (111.6pt,76.3pt) and (116.9pt,75.7pt) .. (118.5pt,75.2pt)
+  .. controls (122.4pt,74.1pt) and (154pt,75pt) .. (154pt,76.2pt)
+  .. controls (154pt,76.7pt) and (152.4pt,79.4pt) .. (150.5pt,82.3pt)
+  .. controls (148.6pt,85.1pt) and (147pt,88pt) .. (147pt,88.7pt)
+  .. controls (147pt,91.5pt) and (150.1pt,89.7pt) .. (154.5pt,84.5pt)
+  .. controls (157.1pt,81.5pt) and (160.1pt,79pt) .. (161.1pt,79pt)
+  .. controls (162.1pt,79pt) and (164.8pt,80pt) .. (167.1pt,81.2pt)
+  .. controls (170.4pt,82.9pt) and (171.6pt,83.1pt) .. (173.1pt,82.2pt)
+  .. controls (175.6pt,80.6pt) and (178pt,80.7pt) .. (178pt,82.2pt)
+  .. controls (178pt,82.9pt) and (173.9pt,89.1pt) .. (169pt,96pt)
+  .. controls (152.4pt,119pt) and (150.9pt,121.3pt) .. (151.4pt,122.6pt)
+  .. controls (152.3pt,125pt) and (156.8pt,124.2pt) .. (159.4pt,121.2pt)
+  .. controls (160.7pt,119.7pt) and (165.9pt,113.7pt) .. (170.9pt,107.8pt)
+  -- (180pt,97.1pt)
+  -- (180pt,82.3pt)
+  -- (180pt,67.5pt)
+  -- (173.5pt,67.8pt)
+  .. controls (169.8pt,68pt) and (167pt,67.8pt) .. (167pt,67.2pt)
+  .. controls (167pt,66.7pt) and (168.2pt,64.1pt) .. (169.6pt,61.6pt)
+  .. controls (171.7pt,57.9pt) and (172pt,56.6pt) .. (171.1pt,55.7pt)
+  .. controls (169.8pt,54.5pt) and (168.3pt,55.8pt) .. (163.5pt,62.5pt)
+  -- (161.4pt,65.3pt)
+  -- (153.2pt,61.1pt)
+  .. controls (148.2pt,58.5pt) and (144.4pt,57pt) .. (143.3pt,57.4pt)
+  .. controls (141.4pt,58.2pt) and (141.3pt,58pt) .. (149.8pt,64.4pt)
+  .. controls (155.7pt,68.9pt) and (158.3pt,72.3pt) .. (154.1pt,70pt)
+  .. controls (153pt,69.4pt) and (145.2pt,69pt) .. (136.1pt,69pt)
+  .. controls (121.7pt,69pt) and (119.3pt,68.7pt) .. (112.1pt,66.5pt)
+  .. controls (105.9pt,64.5pt) and (104pt,63.5pt) .. (104pt,62.1pt)
+  .. controls (104pt,61.1pt) and (106.7pt,53.7pt) .. (110pt,45.6pt)
+  .. controls (113.4pt,37.6pt) and (115.8pt,30.5pt) .. (115.5pt,30pt)
+  .. controls (114.5pt,28.4pt) and (110.4pt,28.9pt) .. (108.8pt,30.7pt)
+  -- cycle
+;
+              \end{scope}
+            \end{scope}
+          \end{scope}
+        \end{scope}
+        \begin{scope}[shift={(T2)}]
+          \begin{scope}[scale=\AircraftSvgScale]
+            \begin{scope}[xscale=\AircraftSvgXScale, yscale=\AircraftSvgYScale]
+              \begin{scope}[shift={(-\AircraftTTwoCx pt,-\AircraftTTwoCy pt)}]
+% Auto-generated silhouette path
+% Source: tools/_renders/planetest-crops/39_T2_aircraft_crop.png (threshold 85%)
+\path (55.2pt,14.7pt)
+  .. controls (52.6pt,15.7pt) and (55.3pt,17pt) .. (60.1pt,17pt)
+  .. controls (70.5pt,17pt) and (72.4pt,18.9pt) .. (77.5pt,34.5pt)
+  .. controls (78.9pt,38.9pt) and (80.5pt,43.4pt) .. (81pt,44.5pt)
+  .. controls (82.9pt,48.9pt) and (85pt,56.5pt) .. (85pt,59.1pt)
+  .. controls (85pt,61.5pt) and (84.4pt,62.1pt) .. (81.3pt,62.9pt)
+  .. controls (76.7pt,64.2pt) and (67pt,64.3pt) .. (67pt,63.1pt)
+  .. controls (67pt,62.6pt) and (68.2pt,60.2pt) .. (69.6pt,57.6pt)
+  .. controls (72pt,53.3pt) and (72.1pt,51pt) .. (69.9pt,51pt)
+  .. controls (69.4pt,51pt) and (67.4pt,53.3pt) .. (65.4pt,56pt)
+  .. controls (61.3pt,61.8pt) and (61.3pt,61.8pt) .. (51.9pt,56.4pt)
+  .. controls (48.5pt,54.5pt) and (45.2pt,53pt) .. (44.5pt,53pt)
+  .. controls (41.2pt,53pt) and (42.6pt,55pt) .. (49.1pt,59.8pt)
+  .. controls (52.9pt,62.7pt) and (56pt,65.5pt) .. (56pt,66.1pt)
+  .. controls (56pt,66.7pt) and (55.5pt,66.8pt) .. (54.8pt,66.3pt)
+  .. controls (54.1pt,65.9pt) and (45.2pt,65.3pt) .. (35pt,65pt)
+  .. controls (18.8pt,64.5pt) and (15.7pt,64.2pt) .. (10.2pt,62.1pt)
+  .. controls (6pt,60.5pt) and (4pt,59.2pt) .. (4pt,58pt)
+  .. controls (4pt,57.1pt) and (6.7pt,49.7pt) .. (10pt,41.6pt)
+  .. controls (13.4pt,33.6pt) and (15.8pt,26.5pt) .. (15.5pt,26pt)
+  .. controls (14.5pt,24.4pt) and (10.4pt,24.9pt) .. (8.8pt,26.7pt)
+  .. controls (8pt,27.7pt) and (5.6pt,31.5pt) .. (3.6pt,35.1pt)
+  -- (0pt,41.7pt)
+  -- (0pt,57.5pt)
+  -- (0pt,73.3pt)
+  -- (8pt,72.6pt)
+  .. controls (12.4pt,72.3pt) and (17pt,71.6pt) .. (18.2pt,71.1pt)
+  .. controls (21.2pt,70pt) and (54pt,71pt) .. (54pt,72.2pt)
+  .. controls (54pt,72.7pt) and (52.4pt,75.4pt) .. (50.5pt,78.3pt)
+  .. controls (48.6pt,81.1pt) and (47pt,84pt) .. (47pt,84.7pt)
+  .. controls (47pt,87.5pt) and (50.1pt,85.7pt) .. (54.5pt,80.5pt)
+  .. controls (57.1pt,77.5pt) and (60.1pt,75pt) .. (61.1pt,75pt)
+  .. controls (62.1pt,75pt) and (64.8pt,76pt) .. (67.1pt,77.2pt)
+  .. controls (70.4pt,78.9pt) and (71.6pt,79.1pt) .. (73.1pt,78.2pt)
+  .. controls (75.6pt,76.6pt) and (78pt,76.7pt) .. (78pt,78.2pt)
+  .. controls (78pt,78.9pt) and (73.9pt,85.1pt) .. (69pt,92pt)
+  .. controls (52.4pt,115pt) and (50.9pt,117.3pt) .. (51.4pt,118.6pt)
+  .. controls (52.2pt,120.8pt) and (56.8pt,120.2pt) .. (58.9pt,117.8pt)
+  .. controls (62.5pt,113.5pt) and (87.3pt,84.5pt) .. (88.1pt,83.6pt)
+  .. controls (88.6pt,83.1pt) and (89.6pt,83.2pt) .. (90.5pt,84pt)
+  .. controls (92.3pt,85.5pt) and (92.3pt,85.5pt) .. (93.6pt,81.5pt)
+  -- (94.5pt,78.5pt)
+  -- (104.5pt,77.9pt)
+  .. controls (110pt,77.6pt) and (115.8pt,76.8pt) .. (117.3pt,76.2pt)
+  .. controls (118.9pt,75.5pt) and (124.6pt,75pt) .. (130.1pt,75pt)
+  .. controls (138.1pt,75pt) and (140.2pt,75.3pt) .. (140.6pt,76.5pt)
+  .. controls (141pt,77.4pt) and (139.1pt,81.3pt) .. (136.1pt,85.8pt)
+  .. controls (133.3pt,90.1pt) and (131pt,94.1pt) .. (131pt,94.8pt)
+  .. controls (131pt,96.3pt) and (135.4pt,97.4pt) .. (137.3pt,96.3pt)
+  .. controls (138.1pt,95.9pt) and (140.9pt,92.9pt) .. (143.4pt,89.7pt)
+  .. controls (148.4pt,83.6pt) and (151.4pt,82.6pt) .. (155.5pt,85.3pt)
+  .. controls (160.3pt,88.4pt) and (162.9pt,89pt) .. (164.5pt,87.3pt)
+  .. controls (170pt,81.8pt) and (162.1pt,94.2pt) .. (145.5pt,117pt)
+  .. controls (138.8pt,126.2pt) and (136pt,130.7pt) .. (136pt,132.3pt)
+  .. controls (136pt,136.4pt) and (145.2pt,137pt) .. (146.5pt,133pt)
+  .. controls (146.8pt,131.9pt) and (148pt,130.5pt) .. (149pt,130pt)
+  .. controls (150.1pt,129.4pt) and (154.2pt,125pt) .. (158.2pt,120.2pt)
+  .. controls (169pt,107.2pt) and (169.1pt,107.2pt) .. (174.7pt,100.6pt)
+  -- (180pt,94.5pt)
+  -- (180pt,79.8pt)
+  .. controls (180pt,65.5pt) and (179.9pt,65pt) .. (177.9pt,65pt)
+  .. controls (176.8pt,65pt) and (175.1pt,65.4pt) .. (174.2pt,65.9pt)
+  .. controls (173.3pt,66.4pt) and (169.7pt,67.1pt) .. (166.3pt,67.5pt)
+  .. controls (158.9pt,68.3pt) and (158.7pt,67.8pt) .. (162.5pt,60.6pt)
+  .. controls (165.9pt,54.2pt) and (165.7pt,53pt) .. (161.7pt,53pt)
+  .. controls (159pt,53pt) and (157.9pt,53.7pt) .. (155.4pt,57.1pt)
+  .. controls (150pt,64.5pt) and (150.5pt,64.4pt) .. (144.2pt,60.8pt)
+  .. controls (133.9pt,55.1pt) and (130.9pt,53.9pt) .. (128.9pt,54.5pt)
+  .. controls (125.3pt,55.7pt) and (127.1pt,59.2pt) .. (133.7pt,64pt)
+  .. controls (137.1pt,66.5pt) and (139.9pt,68.8pt) .. (139.9pt,69.2pt)
+  .. controls (140pt,69.6pt) and (134.8pt,69.7pt) .. (128.5pt,69.5pt)
+  .. controls (116.6pt,69.1pt) and (107.6pt,67.1pt) .. (103.9pt,64.2pt)
+  -- (101.8pt,62.4pt)
+  -- (109.9pt,44.3pt)
+  .. controls (114.4pt,34.3pt) and (118pt,25.7pt) .. (118pt,25.1pt)
+  .. controls (118pt,23.6pt) and (115pt,22.9pt) .. (112.9pt,24pt)
+  .. controls (111.9pt,24.6pt) and (106.7pt,32.3pt) .. (101.4pt,41.3pt)
+  .. controls (96.1pt,50.2pt) and (91.6pt,57.7pt) .. (91.4pt,57.9pt)
+  .. controls (90.3pt,59.1pt) and (88pt,54.6pt) .. (84.6pt,44.5pt)
+  .. controls (76.6pt,21pt) and (74.9pt,17pt) .. (71.9pt,15.4pt)
+  .. controls (69.2pt,14.1pt) and (58pt,13.5pt) .. (55.2pt,14.7pt)
+  -- cycle
+;
+              \end{scope}
+            \end{scope}
+          \end{scope}
+        \end{scope}
+      \end{scope}
+
+      % Darker mid instants (t3, t4).
+      \begin{scope}[opacity=0.75, every path/.style={fill=black, draw=none}]
+        \begin{scope}[shift={(T3)}]
+          \begin{scope}[scale=\AircraftSvgScale]
+            \begin{scope}[xscale=\AircraftSvgXScale, yscale=\AircraftSvgYScale]
+              \begin{scope}[shift={(-\AircraftTThreeCx pt,-\AircraftTThreeCy pt)}]
+% Auto-generated silhouette path
+% Source: tools/_renders/planetest-crops/39_T3_aircraft_crop.png (threshold 80%, masked projection line)
+\path (169.9pt,2.2pt)
+  .. controls (168.5pt,4.8pt) and (169pt,4pt) .. (154pt,30.5pt)
+  .. controls (147.8pt,41.5pt) and (141.2pt,53.1pt) .. (139.5pt,56.3pt)
+  .. controls (137.7pt,59.5pt) and (135.5pt,63.1pt) .. (134.4pt,64.3pt)
+  .. controls (133.4pt,65.5pt) and (131.8pt,67.8pt) .. (130.9pt,69.5pt)
+  .. controls (129pt,72.9pt) and (125.7pt,73.3pt) .. (119.9pt,70.7pt)
+  .. controls (118pt,69.8pt) and (113.7pt,68.2pt) .. (110.2pt,66.9pt)
+  .. controls (106.8pt,65.7pt) and (103.7pt,64.4pt) .. (103.5pt,63.9pt)
+  .. controls (103pt,63.2pt) and (105.1pt,58.1pt) .. (112pt,43.5pt)
+  .. controls (122.9pt,20.3pt) and (123.1pt,19.7pt) .. (119.7pt,17.6pt)
+  .. controls (118.4pt,16.7pt) and (117.2pt,16.9pt) .. (114.3pt,18.5pt)
+  .. controls (111.6pt,20pt) and (109.2pt,23.1pt) .. (104.5pt,31pt)
+  .. controls (101.1pt,36.8pt) and (95.6pt,46pt) .. (92.4pt,51.5pt)
+  .. controls (86.9pt,60.9pt) and (86.3pt,61.5pt) .. (82.5pt,62.3pt)
+  .. controls (73.5pt,64.2pt) and (65pt,65.3pt) .. (64.4pt,64.8pt)
+  .. controls (64.1pt,64.4pt) and (65.2pt,61.4pt) .. (67pt,58.1pt)
+  .. controls (68.8pt,54.8pt) and (69.9pt,51.7pt) .. (69.5pt,51.1pt)
+  .. controls (69.2pt,50.5pt) and (67.6pt,50pt) .. (66.1pt,50pt)
+  .. controls (63.8pt,50pt) and (62.5pt,51pt) .. (59.5pt,55.5pt)
+  .. controls (57.4pt,58.5pt) and (55.5pt,61pt) .. (55.2pt,61pt)
+  .. controls (54.9pt,61pt) and (50.9pt,58.9pt) .. (46.3pt,56.4pt)
+  .. controls (37.7pt,51.8pt) and (32.8pt,50.9pt) .. (32.2pt,54.1pt)
+  .. controls (32pt,55.4pt) and (35.7pt,58.9pt) .. (44.5pt,65.5pt)
+  .. controls (46.3pt,66.8pt) and (45.2pt,66.9pt) .. (33.5pt,66.6pt)
+  .. controls (24.7pt,66.3pt) and (18.9pt,65.6pt) .. (15.5pt,64.5pt)
+  .. controls (6.2pt,61.3pt) and (5.7pt,60.6pt) .. (8.5pt,54.7pt)
+  .. controls (17pt,36.1pt) and (22pt,24.4pt) .. (22pt,22.9pt)
+  .. controls (22pt,20.4pt) and (18.6pt,20.4pt) .. (16.2pt,23pt)
+  .. controls (15.2pt,24.1pt) and (12.8pt,27.8pt) .. (10.9pt,31.2pt)
+  .. controls (8.9pt,34.7pt) and (5.7pt,40.4pt) .. (3.6pt,43.8pt)
+  -- (0pt,50.2pt)
+  -- (0pt,62.5pt)
+  -- (0pt,74.8pt)
+  -- (9.3pt,74.5pt)
+  .. controls (14.3pt,74.3pt) and (19.8pt,73.7pt) .. (21.3pt,73.1pt)
+  .. controls (22.9pt,72.5pt) and (28.8pt,72pt) .. (34.6pt,72pt)
+  .. controls (42.8pt,72pt) and (45.2pt,72.3pt) .. (45.6pt,73.4pt)
+  .. controls (46.1pt,74.8pt) and (43.2pt,80.5pt) .. (38.3pt,87.9pt)
+  .. controls (36.5pt,90.5pt) and (36.3pt,91.6pt) .. (37.1pt,92.6pt)
+  .. controls (39.7pt,95.7pt) and (43.5pt,93.2pt) .. (50.5pt,83.7pt)
+  .. controls (53.6pt,79.4pt) and (54.2pt,79.3pt) .. (59.3pt,81.9pt)
+  .. controls (65.3pt,84.9pt) and (68pt,85.3pt) .. (70.1pt,83.4pt)
+  .. controls (71.2pt,82.5pt) and (72pt,82.2pt) .. (72pt,82.8pt)
+  .. controls (72pt,84pt) and (65.7pt,93.3pt) .. (51.5pt,113pt)
+  .. controls (45.8pt,121pt) and (41pt,128.1pt) .. (41pt,128.9pt)
+  .. controls (41pt,130.7pt) and (43.9pt,132.9pt) .. (46.3pt,133pt)
+  .. controls (48.4pt,133pt) and (54.8pt,126.7pt) .. (65.8pt,113.6pt)
+  .. controls (70pt,108.6pt) and (76.7pt,100.8pt) .. (80.7pt,96.4pt)
+  .. controls (87.3pt,89pt) and (88pt,87.8pt) .. (88pt,84.1pt)
+  .. controls (88pt,80.4pt) and (88.2pt,80pt) .. (90.5pt,80pt)
+  .. controls (92.3pt,80pt) and (93pt,80.5pt) .. (93pt,82pt)
+  .. controls (93pt,84.4pt) and (94.7pt,84.5pt) .. (108.8pt,82.9pt)
+  .. controls (114.8pt,82.3pt) and (119.6pt,81.1pt) .. (121.5pt,80pt)
+  .. controls (124.2pt,78.4pt) and (125.6pt,78.3pt) .. (134.5pt,79pt)
+  .. controls (156.7pt,80.9pt) and (176pt,83.5pt) .. (176pt,84.7pt)
+  .. controls (176pt,84.9pt) and (174.9pt,86.7pt) .. (173.6pt,88.8pt)
+  .. controls (172.4pt,90.8pt) and (170.3pt,94.5pt) .. (169pt,96.9pt)
+  -- (166.8pt,101.3pt)
+  -- (169.1pt,103.1pt)
+  .. controls (172.3pt,105.6pt) and (175.2pt,105.5pt) .. (177.8pt,102.7pt)
+  .. controls (179.8pt,100.6pt) and (180pt,99.3pt) .. (180pt,89.4pt)
+  -- (180pt,78.4pt)
+  -- (176.3pt,78.2pt)
+  .. controls (174.2pt,78.1pt) and (169.8pt,77.6pt) .. (166.5pt,77pt)
+  .. controls (153.4pt,74.9pt) and (145.9pt,74pt) .. (141.2pt,74pt)
+  .. controls (138.5pt,74pt) and (136.1pt,73.7pt) .. (135.8pt,73.4pt)
+  .. controls (134.9pt,72.5pt) and (138.4pt,64pt) .. (143pt,56pt)
+  .. controls (149.9pt,43.9pt) and (154.5pt,35.9pt) .. (157.7pt,30pt)
+  .. controls (159.4pt,27pt) and (163.7pt,19.2pt) .. (167.4pt,12.7pt)
+  .. controls (171pt,6.3pt) and (174pt,0.8pt) .. (174pt,0.5pt)
+  .. controls (174pt,-1pt) and (170.9pt,0.3pt) .. (169.9pt,2.2pt)
+  -- cycle
+;
+              \end{scope}
+            \end{scope}
+          \end{scope}
+        \end{scope}
+      \end{scope}
+      \begin{scope}[opacity=0.62, every path/.style={fill=black, draw=none}]
+        \begin{scope}[shift={(T4)}]
+          \begin{scope}[scale=\AircraftSvgScale]
+            \begin{scope}[xscale=\AircraftSvgXScale, yscale=\AircraftSvgYScale]
+              \begin{scope}[shift={(-\AircraftTFourCx pt,-\AircraftTFourCy pt)}]
+% Auto-generated silhouette path
+% Source: tools/_renders/planetest-crops/39_T4_aircraft_crop.png (threshold 55%)
+\path (105.7pt,7.3pt)
+  .. controls (90.7pt,36.4pt) and (81.3pt,53.5pt) .. (79.6pt,54.9pt)
+  .. controls (78.6pt,55.7pt) and (75.5pt,55pt) .. (66.9pt,51.9pt)
+  .. controls (55.8pt,47.9pt) and (52.4pt,46.7pt) .. (48.7pt,45.4pt)
+  .. controls (46.3pt,44.5pt) and (46.8pt,42.9pt) .. (52.5pt,30.6pt)
+  .. controls (55.1pt,25.2pt) and (57pt,20.1pt) .. (56.8pt,19.2pt)
+  .. controls (56.4pt,16.9pt) and (51.9pt,14.8pt) .. (50.4pt,16.1pt)
+  .. controls (49.7pt,16.6pt) and (46.1pt,22.2pt) .. (42.4pt,28.5pt)
+  .. controls (38.6pt,34.8pt) and (35.1pt,40.1pt) .. (34.5pt,40.4pt)
+  .. controls (33.9pt,40.6pt) and (30.7pt,39.2pt) .. (27.5pt,37.2pt)
+  .. controls (17.7pt,31.5pt) and (10.7pt,28pt) .. (8.7pt,28pt)
+  .. controls (4.9pt,28pt) and (7.7pt,31.2pt) .. (17pt,37.3pt)
+  .. controls (26.3pt,43.3pt) and (26.5pt,43.6pt) .. (27.4pt,48.3pt)
+  .. controls (28.8pt,55.7pt) and (27.5pt,56.5pt) .. (16.4pt,55.1pt)
+  .. controls (11.5pt,54.5pt) and (5.8pt,53.7pt) .. (3.7pt,53.4pt)
+  .. controls (0.5pt,52.8pt) and (0pt,53pt) .. (0pt,54.7pt)
+  .. controls (0pt,56.2pt) and (1.1pt,56.9pt) .. (5.1pt,57.8pt)
+  .. controls (7.9pt,58.5pt) and (11.6pt,59pt) .. (13.4pt,59pt)
+  .. controls (17.1pt,59pt) and (23.2pt,60.9pt) .. (22.8pt,61.9pt)
+  .. controls (22.6pt,62.2pt) and (20.5pt,66pt) .. (18.1pt,70.3pt)
+  .. controls (14pt,77.8pt) and (13.9pt,78.2pt) .. (15.6pt,79.5pt)
+  .. controls (19.5pt,82.5pt) and (21.6pt,81.4pt) .. (27.4pt,73.2pt)
+  .. controls (30.4pt,68.8pt) and (33.6pt,64.8pt) .. (34.4pt,64.1pt)
+  .. controls (36.9pt,62pt) and (45.6pt,63.9pt) .. (51.1pt,67.7pt)
+  .. controls (54.6pt,70.1pt) and (56.7pt,70.9pt) .. (58.2pt,70.4pt)
+  .. controls (60.6pt,69.7pt) and (68pt,72.8pt) .. (68pt,74.6pt)
+  .. controls (68pt,75.3pt) and (65.5pt,79.8pt) .. (62.5pt,84.7pt)
+  .. controls (55.2pt,96.5pt) and (45pt,112.6pt) .. (42.2pt,116.9pt)
+  .. controls (37.2pt,124.3pt) and (28pt,139pt) .. (28pt,139.5pt)
+  .. controls (28pt,139.8pt) and (32.6pt,140pt) .. (38.3pt,140pt)
+  -- (48.5pt,139.9pt)
+  -- (52pt,135.2pt)
+  .. controls (53.9pt,132.6pt) and (62.1pt,122.3pt) .. (70.3pt,112.3pt)
+  .. controls (84.1pt,95.4pt) and (85.5pt,94pt) .. (88.5pt,94pt)
+  .. controls (91.1pt,94pt) and (92pt,93.4pt) .. (93.6pt,90.5pt)
+  .. controls (94.6pt,88.6pt) and (96pt,87pt) .. (96.6pt,87pt)
+  .. controls (97.2pt,87pt) and (104.7pt,89.7pt) .. (113.3pt,93pt)
+  .. controls (125.3pt,97.7pt) and (130pt,99pt) .. (134.2pt,99pt)
+  .. controls (140.2pt,99pt) and (144pt,97pt) .. (144pt,93.9pt)
+  .. controls (144pt,91.8pt) and (145.1pt,91.5pt) .. (147.8pt,93pt)
+  .. controls (149.2pt,93.8pt) and (174.7pt,105.1pt) .. (178.8pt,106.7pt)
+  .. controls (179.5pt,107pt) and (180pt,106.3pt) .. (180pt,104.8pt)
+  .. controls (180pt,102.8pt) and (178.6pt,101.9pt) .. (169.8pt,98pt)
+  .. controls (164.1pt,95.6pt) and (159.2pt,93.1pt) .. (158.8pt,92.5pt)
+  .. controls (158.4pt,92pt) and (158pt,90pt) .. (158pt,88.2pt)
+  .. controls (158pt,86pt) and (157.5pt,85pt) .. (156.5pt,85pt)
+  .. controls (155.5pt,85pt) and (155pt,86pt) .. (155pt,88pt)
+  .. controls (155pt,89.6pt) and (154.6pt,91pt) .. (154.2pt,91pt)
+  .. controls (152.4pt,91pt) and (136.7pt,83.9pt) .. (127.5pt,78.9pt)
+  .. controls (122pt,75.9pt) and (115.3pt,72.4pt) .. (112.7pt,71pt)
+  .. controls (108.1pt,68.6pt) and (107.9pt,68.4pt) .. (108.5pt,64.8pt)
+  .. controls (108.9pt,62.7pt) and (108.7pt,60.2pt) .. (108pt,59pt)
+  .. controls (107.1pt,57.2pt) and (107.3pt,55.7pt) .. (109pt,51.2pt)
+  .. controls (113.7pt,38.8pt) and (116.2pt,32.4pt) .. (117.1pt,30.5pt)
+  .. controls (118.5pt,27.2pt) and (126.1pt,7.8pt) .. (127.6pt,3.8pt)
+  -- (128.9pt,0pt)
+  -- (119.2pt,0.1pt)
+  -- (109.4pt,0.2pt)
+  -- (105.7pt,7.3pt)
+  -- cycle
+  (96.1pt,39.6pt)
+  .. controls (94.9pt,41.7pt) and (94pt,43pt) .. (94pt,42.3pt)
+  .. controls (94pt,41pt) and (97.3pt,35pt) .. (97.8pt,35.5pt)
+  .. controls (98pt,35.6pt) and (97.2pt,37.5pt) .. (96.1pt,39.6pt)
+  -- cycle
+  (91.3pt,49pt)
+  .. controls (90.4pt,50.1pt) and (89.4pt,50.7pt) .. (89.2pt,50.5pt)
+  .. controls (88.6pt,49.9pt) and (91pt,47pt) .. (92.1pt,47pt)
+  .. controls (92.6pt,47pt) and (92.2pt,47.9pt) .. (91.3pt,49pt)
+  -- cycle
+  (71.8pt,83pt)
+  .. controls (71.1pt,84.1pt) and (70.1pt,85pt) .. (69.6pt,85pt)
+  .. controls (69.1pt,85pt) and (69.5pt,84.1pt) .. (70.5pt,83pt)
+  .. controls (71.5pt,81.9pt) and (72.5pt,81pt) .. (72.7pt,81pt)
+  .. controls (72.9pt,81pt) and (72.5pt,81.9pt) .. (71.8pt,83pt)
+  -- cycle
+;
+              \end{scope}
+            \end{scope}
+          \end{scope}
+        \end{scope}
+      \end{scope}
+
+      % Large final aircraft at t5: traced silhouette (masked to remove thin axis lines).
+      \begin{scope}[opacity=0.52, every path/.style={fill=black, draw=none}]
+        \begin{scope}[shift={(T5)}]
+          \begin{scope}[scale=\AircraftSvgScale]
+            \begin{scope}[xscale=\AircraftSvgXScale, yscale=\AircraftSvgYScale]
+              \begin{scope}[shift={(-\AircraftTFiveCx pt,-\AircraftTFiveCy pt)}]
+% Auto-generated silhouette path
+% Source: tools/_renders/planetest-crops/39_T5_aircraft_crop.png (masked to remove thin lines)
+\path (368pt,21.8pt)
+  .. controls (368pt,23.4pt) and (351.8pt,43.1pt) .. (337.1pt,59.6pt)
+  .. controls (335.1pt,61.8pt) and (332.2pt,65.2pt) .. (330.6pt,67.1pt)
+  .. controls (329pt,68.9pt) and (326.1pt,72.3pt) .. (324.1pt,74.5pt)
+  .. controls (322.1pt,76.7pt) and (318.3pt,81.2pt) .. (315.5pt,84.5pt)
+  .. controls (309.5pt,91.6pt) and (302.1pt,100pt) .. (300.4pt,101.8pt)
+  .. controls (297.1pt,105pt) and (292pt,111.8pt) .. (292pt,112.9pt)
+  .. controls (292pt,113.5pt) and (291.3pt,114pt) .. (290.5pt,114pt)
+  .. controls (289.7pt,114pt) and (289pt,114.4pt) .. (289pt,115pt)
+  .. controls (289pt,115.5pt) and (288.2pt,116.8pt) .. (287.3pt,117.8pt)
+  .. controls (286.3pt,118.8pt) and (283.5pt,122pt) .. (281pt,124.9pt)
+  .. controls (273.1pt,134.4pt) and (268pt,140.4pt) .. (263pt,146pt)
+  .. controls (260.3pt,149pt) and (257.1pt,152.8pt) .. (255.8pt,154.5pt)
+  .. controls (253pt,158.2pt) and (243.3pt,169.9pt) .. (241.1pt,172.2pt)
+  .. controls (240.2pt,173.1pt) and (238.9pt,174.6pt) .. (238.2pt,175.5pt)
+  .. controls (234.6pt,179.7pt) and (232pt,173.9pt) .. (232pt,161.7pt)
+  .. controls (232pt,157.6pt) and (231.7pt,154pt) .. (231.3pt,153.8pt)
+  .. controls (230.8pt,153.6pt) and (229.5pt,151.6pt) .. (228.3pt,149.3pt)
+  -- (226.1pt,145pt)
+  -- (228.6pt,143.1pt)
+  .. controls (229.9pt,142.1pt) and (231pt,140.2pt) .. (231pt,138.9pt)
+  .. controls (230.9pt,135.8pt) and (223.3pt,127.4pt) .. (218.8pt,125.5pt)
+  .. controls (216.2pt,124.5pt) and (214.5pt,122.7pt) .. (212.5pt,118.8pt)
+  .. controls (211pt,115.9pt) and (209.2pt,112.8pt) .. (208.4pt,111.9pt)
+  .. controls (207.6pt,111.1pt) and (207pt,109.6pt) .. (207pt,108.7pt)
+  .. controls (207pt,106.5pt) and (203.4pt,106.5pt) .. (201.3pt,108.6pt)
+  .. controls (199.8pt,110.1pt) and (199.6pt,110pt) .. (198.4pt,107.8pt)
+  .. controls (197.7pt,106.6pt) and (197.1pt,104.7pt) .. (197pt,103.7pt)
+  .. controls (197pt,102.3pt) and (196.1pt,102pt) .. (191.5pt,102pt)
+  .. controls (186.5pt,102pt) and (185.9pt,102.2pt) .. (184.5pt,105pt)
+  .. controls (183.6pt,106.6pt) and (182.5pt,108pt) .. (182pt,108pt)
+  .. controls (181.5pt,108pt) and (178.5pt,105.6pt) .. (175.3pt,102.7pt)
+  .. controls (148.8pt,78.7pt) and (141.8pt,73pt) .. (138.8pt,73pt)
+  .. controls (136.3pt,73pt) and (136pt,73.3pt) .. (136pt,76.5pt)
+  .. controls (136pt,79.5pt) and (137.3pt,81.2pt) .. (145.2pt,89.7pt)
+  .. controls (175.5pt,121.7pt) and (176pt,122.3pt) .. (176pt,124.8pt)
+  .. controls (176pt,126.2pt) and (176.7pt,127pt) .. (178.3pt,127.2pt)
+  .. controls (180.1pt,127.4pt) and (180.4pt,128pt) .. (180.2pt,130.7pt)
+  .. controls (179.9pt,133.3pt) and (180.2pt,133.9pt) .. (182.2pt,134.2pt)
+  .. controls (184.1pt,134.4pt) and (184.7pt,135.4pt) .. (185.4pt,139.2pt)
+  .. controls (186.2pt,143.3pt) and (186.7pt,144pt) .. (188.7pt,144pt)
+  .. controls (190.6pt,144pt) and (191pt,144.5pt) .. (191pt,147pt)
+  .. controls (191pt,148.6pt) and (191.5pt,150pt) .. (192pt,150pt)
+  .. controls (192.6pt,150pt) and (193pt,151.2pt) .. (193pt,152.8pt)
+  .. controls (193pt,154.3pt) and (193.4pt,156.9pt) .. (193.9pt,158.5pt)
+  .. controls (194.4pt,160.3pt) and (194.3pt,164.2pt) .. (193.8pt,167.9pt)
+  .. controls (193.1pt,172.3pt) and (193.2pt,174.5pt) .. (193.9pt,174.9pt)
+  .. controls (195.4pt,175.9pt) and (196.4pt,183.6pt) .. (195.1pt,184.4pt)
+  .. controls (193.4pt,185.5pt) and (193.8pt,188.8pt) .. (196pt,191pt)
+  .. controls (197.3pt,192.3pt) and (198pt,194.3pt) .. (198pt,196.9pt)
+  .. controls (198pt,199pt) and (198.4pt,202pt) .. (198.9pt,203.6pt)
+  .. controls (199.4pt,205.2pt) and (200.1pt,208.6pt) .. (200.4pt,211.2pt)
+  .. controls (201pt,216pt) and (200.9pt,216pt) .. (198pt,216pt)
+  .. controls (196.3pt,216pt) and (195pt,216.3pt) .. (195pt,216.7pt)
+  .. controls (195pt,217.2pt) and (192.9pt,218.8pt) .. (190.5pt,220.5pt)
+  .. controls (188pt,222.1pt) and (186pt,223.8pt) .. (186pt,224.2pt)
+  .. controls (186pt,224.7pt) and (185.3pt,225pt) .. (184.5pt,225pt)
+  .. controls (183.7pt,225pt) and (182.6pt,225.9pt) .. (182pt,227pt)
+  .. controls (181.4pt,228.1pt) and (180.4pt,229pt) .. (179.7pt,229pt)
+  .. controls (179pt,229pt) and (176.6pt,230.7pt) .. (174.4pt,232.8pt)
+  .. controls (167.8pt,238.7pt) and (164.9pt,241pt) .. (164pt,241pt)
+  .. controls (163.5pt,241pt) and (162.5pt,241.8pt) .. (161.8pt,242.8pt)
+  .. controls (161.1pt,243.7pt) and (158.7pt,245.8pt) .. (156.5pt,247.5pt)
+  .. controls (154.3pt,249.1pt) and (151.3pt,251.6pt) .. (149.8pt,253pt)
+  .. controls (148.3pt,254.4pt) and (145.5pt,256.6pt) .. (143.5pt,258pt)
+  .. controls (141.5pt,259.4pt) and (138pt,262.2pt) .. (135.7pt,264.3pt)
+  .. controls (133.4pt,266.4pt) and (129.9pt,269.2pt) .. (128pt,270.5pt)
+  .. controls (126.1pt,271.7pt) and (123pt,274.1pt) .. (121.3pt,275.6pt)
+  .. controls (119.5pt,277.2pt) and (116.4pt,279.8pt) .. (114.4pt,281.5pt)
+  .. controls (112.4pt,283.1pt) and (109.8pt,285.5pt) .. (108.7pt,286.7pt)
+  .. controls (107.6pt,288pt) and (106.1pt,289pt) .. (105.4pt,289pt)
+  .. controls (104.8pt,289pt) and (104pt,289.7pt) .. (103.6pt,290.5pt)
+  .. controls (103.3pt,291.3pt) and (101.9pt,292pt) .. (100.5pt,292pt)
+  .. controls (98.7pt,292pt) and (98pt,292.5pt) .. (98pt,294pt)
+  .. controls (98pt,295.1pt) and (97.4pt,296pt) .. (96.7pt,296pt)
+  .. controls (96pt,296pt) and (94.8pt,296.9pt) .. (94pt,298pt)
+  .. controls (93.2pt,299.1pt) and (92pt,300pt) .. (91.3pt,300pt)
+  .. controls (90.6pt,300pt) and (90pt,300.5pt) .. (90pt,301.1pt)
+  .. controls (90pt,302.8pt) and (87.3pt,305pt) .. (85.1pt,305pt)
+  .. controls (82.5pt,305pt) and (82.3pt,308.5pt) .. (84.6pt,311.8pt)
+  .. controls (87.5pt,316pt) and (89.6pt,315.1pt) .. (107.9pt,301.6pt)
+  .. controls (113.6pt,297.4pt) and (119pt,294pt) .. (120pt,294pt)
+  .. controls (121pt,294pt) and (122pt,293.2pt) .. (122.2pt,292.2pt)
+  .. controls (122.5pt,291.2pt) and (127.2pt,287.2pt) .. (132.6pt,283.3pt)
+  .. controls (138pt,279.3pt) and (154pt,267.7pt) .. (168pt,257.4pt)
+  .. controls (182pt,247.2pt) and (195.2pt,237.7pt) .. (197.2pt,236.4pt)
+  -- (200.9pt,234pt)
+  -- (204.8pt,236.3pt)
+  .. controls (210.2pt,239.4pt) and (214pt,244.1pt) .. (214pt,247.9pt)
+  .. controls (214pt,250.5pt) and (214.4pt,251pt) .. (216.5pt,251pt)
+  .. controls (217.9pt,251pt) and (219pt,251.6pt) .. (219pt,252.2pt)
+  .. controls (219pt,252.9pt) and (220.5pt,255.2pt) .. (222.2pt,257.4pt)
+  .. controls (224pt,259.5pt) and (226.4pt,262.8pt) .. (227.5pt,264.8pt)
+  .. controls (228.9pt,267.3pt) and (230.5pt,268.7pt) .. (232.5pt,269.1pt)
+  .. controls (234.2pt,269.5pt) and (234.9pt,269.8pt) .. (234.3pt,269.9pt)
+  .. controls (230.3pt,270.3pt) and (235.6pt,280.6pt) .. (244.1pt,289.1pt)
+  .. controls (250pt,295pt) and (254.7pt,297pt) .. (262.7pt,297pt)
+  -- (266.6pt,297pt)
+  -- (267.7pt,288.8pt)
+  .. controls (268.4pt,283.4pt) and (269.3pt,280.2pt) .. (270.4pt,279.5pt)
+  .. controls (272.2pt,278.1pt) and (272.5pt,274.9pt) .. (271pt,273.4pt)
+  .. controls (270.4pt,272.8pt) and (269.3pt,268.3pt) .. (268.4pt,263.4pt)
+  .. controls (266.9pt,254.6pt) and (266.6pt,253.4pt) .. (263.4pt,243.5pt)
+  .. controls (260.4pt,234.4pt) and (260.1pt,232pt) .. (261.6pt,232pt)
+  .. controls (263.8pt,232pt) and (263.3pt,226.6pt) .. (261pt,224.5pt)
+  .. controls (257.6pt,221.4pt) and (255.1pt,216.7pt) .. (252pt,207.2pt)
+  .. controls (250.3pt,202.2pt) and (249pt,197.9pt) .. (249pt,197.7pt)
+  .. controls (249pt,197.5pt) and (250.6pt,196.8pt) .. (252.5pt,196pt)
+  .. controls (254.4pt,195.3pt) and (256.2pt,193.9pt) .. (256.5pt,192.9pt)
+  .. controls (256.8pt,192pt) and (257.9pt,190.5pt) .. (259pt,189.5pt)
+  .. controls (260.5pt,188.1pt) and (261pt,186.4pt) .. (261pt,182.1pt)
+  .. controls (261pt,176.1pt) and (261pt,176.1pt) .. (279.5pt,152.4pt)
+  .. controls (284.5pt,146pt) and (314.9pt,108.1pt) .. (322.4pt,98.8pt)
+  .. controls (326.3pt,94.1pt) and (334.5pt,84pt) .. (340.5pt,76.5pt)
+  .. controls (346.6pt,68.9pt) and (352pt,62.2pt) .. (352.5pt,61.6pt)
+  .. controls (355pt,58.9pt) and (363.9pt,47pt) .. (367.3pt,41.9pt)
+  .. controls (369.4pt,38.8pt) and (372.4pt,35.1pt) .. (374pt,33.6pt)
+  .. controls (377.6pt,30.4pt) and (377.9pt,26.5pt) .. (374.9pt,22.6pt)
+  .. controls (372.5pt,19.5pt) and (368pt,19pt) .. (368pt,21.8pt)
+  -- cycle
+  (202pt,228pt)
+  .. controls (202pt,228.5pt) and (201.8pt,229pt) .. (201.6pt,229pt)
+  .. controls (201.3pt,229pt) and (200.8pt,228.5pt) .. (200.5pt,228pt)
+  .. controls (200.2pt,227.4pt) and (200.4pt,227pt) .. (200.9pt,227pt)
+  .. controls (201.5pt,227pt) and (202pt,227.4pt) .. (202pt,228pt)
+  -- cycle
+;
+              \end{scope}
+            \end{scope}
+          \end{scope}
+        \end{scope}
+      \end{scope}
+    \end{scope}
+
+    % --- Time boxes ---
+    \node[timebox] at (360,145) {$t_1$};
+    \node[timebox] at (520,145) {$t_2$};
+    \node[timebox] at (680,145) {$t_3$};
+    \node[timebox] at (840,145) {$t_4$};
+    \node[timebox] at (845,170) {$t_5$};
+
+    % --- Key red points (centroids read from scan) ---
+    \foreach \p in {T1,T2,T3,T4,T5,G1,G2,G3,G4,G5} {
+      \node[dotG] at (\p) {};
+    }
+
+    % --- Vertical projection lines (dotted) ---
+    \foreach \t/\g in {T1/G1,T2/G2,T3/G3,T4/G4,T5/G5} {
+      \draw[guide] (\t) -- (\g);
+    }
+
+    % --- Left ground axes and ground plane (closer pass) ---
+    \coordinate (E0) at (220,392); % approx ground-plane corner (scan)
+    \draw[axisB] (E0) -- ++(-95,120) node[labelW, left] {$y_E$};
+    \draw[axisB] (E0) -- ++(0,200) node[labelW, below] {$z_E$};
+    \node[labelW] at ($(E0)+(-75,62)$) {East};
+
+    % Ground plane (light beige slab)
+    \coordinate (GP1) at (220,392);
+    \coordinate (GP2) at (438,422);
+    \coordinate (GP3) at (355,520);
+    \coordinate (GP4) at (150,485);
+
+    \path[ground]
+      (GP1) -- (GP2)
+      .. controls (440,455) and (415,505) .. (GP3)
+      -- (GP4) -- cycle;
+
+    % Ground-track dashed projection (schematic, through detected red points)
+    \draw[trajdash] plot[smooth] coordinates {(G1) (G2) (G3) (G4) (G5) (980,785)};
+
+    % Labels on the ground plane
+    \node[labelW] at (325,555) {ground};
+    \node[labelW] at (510,405) {North};
+    \node[labelW] at (560,420) {$x_E$};
+    \node[labelW] at (445,510) {$G_{GT}(t_3)$};
+
+    % --- Central + right vertical planes (big update; iterate from here) ---
+    \coordinate (CP1) at (560,410);
+    \coordinate (CP4) at (560,610);
+    \path[plane] (CP1) -- (T5) -- (G5) -- (CP4) -- cycle;
+
+    \coordinate (RP2) at (1040,440);
+    \coordinate (RP3) at (1040,755);
+    \coordinate (RP4) at (835,770);
+    \path[planeLite] (T5) -- (RP2) -- (RP3) -- (RP4) -- cycle;
+
+    % Wind axes at t5
+    \draw[axisW] (776,348) -- (560,380) node[labelW, above] {$y_W$};
+    \draw[axisW] (776,348) -- (776,628) node[labelW, right] {$z_W$};
+    \draw[axisW] (776,348) -- (1005,560) node[labelW, right] {$x_W$};
+
+    % Body axes (schematic)
+    \draw[axisB, dashed] (776,348) -- (700,220) node[labelW, left] {$x_B$};
+    \draw[axisB] (776,348) -- (860,380) node[labelW, right] {$z_B$};
+    \draw[axisB] (560,600) -- (520,650) node[labelW, left] {$y_B$};
+  \end{tikzpicture}
+
+  \caption*{\textbf{Figure 1.14} Evolution of an aircraft's motion with the center-of-mass trajectory.
+  The orientations in space at five successive instants are shown.
+  The wind-axis triad $T_W=\{G,x_W,y_W,z_W\}$ (or trajectory axes) is shown at time $t_5$.
+  In this situation the trajectory is curved and the flight-path angle $\gamma$ is nonzero (negative).}
+\end{figure}
+
+Note that, according to the definition given above, the transverse wind axis $y_W$ is always horizontal.
+It is the normal to the plane $\{G,x_W,z_W\}$ which, by definition, is always vertical, as can be seen in Figures 1.13, 1.14, and 1.15.
+
+In Figure 1.13 the special case in which the center-of-mass trajectory is horizontal is shown.
+One can see that, even for an aircraft orientation that is not symmetric with respect to the vertical plane $x_W z_W$, in this circumstance the wind axes have a vertical axis $z_W$ (aligned with the weight force $mg$).
+
+In Figure 1.14 an evolution is shown in which the center-of-mass trajectory curves and, at the same time, the aircraft orientation is not symmetric with respect to the vertical plane $\pi_v$.
+The wind axis $x_W$, by definition tangent to the trajectory, is not horizontal and the axis $z_W$ is not vertical.
+Naturally---as per the definition---even in this case, in which the plane $\pi_n$ is not vertical, the wind axis $y_W$ is horizontal.
+
+This feature highlights an important difference between the definition given here and the definition of wind axes found in several American and Anglo-Saxon textbooks.
+According to these latter sources~[13, 9, 50], the longitudinal axis coincides with $x_W$; the third \ldots
+
+\end{document}
+
